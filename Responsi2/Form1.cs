@@ -56,7 +56,19 @@ namespace Responsi2
             }
             finally { conn.Close(); }
 
+            dt.Columns.Add("skor", typeof(int));
+            dt.Columns.Add("gaji", typeof(decimal));
+            foreach (DataRow row in dt.Rows)
+            {
+                Developer d = Developer.Buat(row["status_kontrak"].ToString());
+                d.Fitur = (int)row["fitur_selesai"];
+                d.Bug = (int)row["jumlah_bug"];
+                row["skor"] = d.HitungSkor();
+                row["gaji"] = d.HitungGaji();
+            }
             dgvData.DataSource = dt;
+            dgvData.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
+            dgvData.Columns["gaji"].DefaultCellStyle.Format = "N0";
             dgvData.ClearSelection();
             idDipilih = 0;
             txtNama.Clear(); txtFitur.Clear(); txtBug.Clear();
@@ -70,14 +82,13 @@ namespace Responsi2
             if (cbProyek.SelectedIndex < 0 || cbStatus.SelectedIndex < 0)
                 throw new ArgumentException("Pilih proyek dan status kontrak");
 
-            return new Developer
-            {
-                Nama = txtNama.Text,
-                IdProyek = (int)cbProyek.SelectedValue,
-                Status = cbStatus.Text,
-                Fitur = int.Parse(txtFitur.Text),
-                Bug = int.Parse(txtBug.Text)
-            };
+            Developer d = Developer.Buat(cbStatus.Text);
+            d.Nama = txtNama.Text;
+            d.IdProyek = (int)cbProyek.SelectedValue;
+            d.Status = cbStatus.Text;
+            d.Fitur = int.Parse(txtFitur.Text);
+            d.Bug = int.Parse(txtBug.Text);
+            return d;
         }
 
         private void btnInsert_Click(object sender, EventArgs e)
@@ -172,7 +183,7 @@ namespace Responsi2
         }
     }
 
-    public class Developer : Person
+    public abstract class Developer : Person
     {
         private int _fitur, _bug;
         public int IdProyek { get; set; }
@@ -186,6 +197,28 @@ namespace Responsi2
         {
             get => _bug;
             set { if (value < 0) throw new ArgumentException("Bug tidak boleh negatif"); _bug = value; }
+        }
+        public abstract int HitungSkor();
+        public abstract decimal HitungGaji();
+
+        public static Developer Buat(string status) =>
+            status == "fulltime" ? new DeveloperFulltime() : (Developer)new DeveloperFreelance();
+    }
+
+    public class DeveloperFulltime : Developer
+    {
+        public override int HitungSkor() => 10 * Fitur - 5 * Bug;
+        public override decimal HitungGaji() => 5000000 + HitungSkor() * 20000m;
+    }
+
+    public class DeveloperFreelance : Developer
+    {
+        public override int HitungSkor() => 100 * (1 - (2 * Bug)/(3 * Fitur));
+        public override decimal HitungGaji()
+        {
+            if (HitungSkor() >= 80) return Fitur * 500000;
+            else if (HitungSkor() >= 50 && HitungSkor() < 80) return Fitur * 400000;
+            else return 250000 * Fitur;
         }
     }
 }
